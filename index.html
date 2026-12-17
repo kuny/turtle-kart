@@ -28,7 +28,7 @@
     <div class="menu-bottom"><button id="start" class="primary">レーススタート <span aria-hidden="true">▶</span></button><p>タッチ・キーボード・ゲームパッド対応</p></div>
   </div>
   <section id="race" aria-label="レース画面" hidden>
-    <div class="race-head"><strong id="race-course"></strong><button id="pause" class="small">一時停止</button></div>
+    <div class="race-head"><strong id="race-course"></strong></div>
     <div class="race-layout">
       <div class="screen">
         <canvas id="track" width="640" height="440" aria-label="コースとカート"></canvas>
@@ -43,9 +43,10 @@
           <button class="dpad-right" data-drive="right" aria-label="右へ曲がる">▶</button>
           <button class="dpad-down" data-drive="brake" aria-label="下・ブレーキ">▼</button>
         </div>
+        <button id="pause" class="pad-pause" aria-label="一時停止">PAUSE</button>
         <div class="pedals">
-          <button class="button-b" data-drive="brake" aria-label="B・ブレーキ">B</button>
-          <button class="button-a" data-drive="gas" aria-label="A・アクセル">A</button>
+          <button class="button-b" data-drive="brake" aria-label="B・ブレーキ"><span>B</span><small>ブレーキ</small></button>
+          <button class="button-a" data-drive="gas" aria-label="A・アクセル"><span>A</span><small>アクセル</small></button>
         </div>
       </div>
     </div>
