@@ -2,11 +2,11 @@
 
 const $ = id => document.getElementById(id);
 const drivers = [
-  {name:"タートル坊や", paint:"#f04b37", speed:187, grip:1.05},
-  {name:"うさぎさん", paint:"#de64a1", speed:192, grip:1.18},
-  {name:"くまさん", paint:"#da8e31", speed:196, grip:.87},
-  {name:"フクロウ", paint:"#399dc6", speed:189, grip:1.12},
-  {name:"カラス大王", paint:"#8155ae", speed:199, grip:.94}
+  {name:"タートル坊や", paint:"#f04b37", speed:188, acceleration:157, grip:1.07},
+  {name:"うさぎさん", paint:"#de64a1", speed:181, acceleration:215, grip:1.16},
+  {name:"くまさん", paint:"#da8e31", speed:200, acceleration:113, grip:.94},
+  {name:"フクロウ", paint:"#399dc6", speed:184, acceleration:169, grip:1.30},
+  {name:"カラス大王", paint:"#8155ae", speed:211, acceleration:132, grip:.82}
 ];
 const kartSprites = makeKartSprites(drivers);
 const courses = [
@@ -63,6 +63,15 @@ function position(path, distance, lane = 0) {
   const angle = Math.atan2(b.y - a.y, b.x - a.x);
   return {x:a.x + (b.x-a.x)*t - Math.sin(angle)*lane,
     y:a.y + (b.y-a.y)*t + Math.cos(angle)*lane, angle};
+}
+
+function bendAt(path, distance) {
+  const a = position(path,distance-20);
+  const b = position(path,distance+8);
+  const c = position(path,distance+36);
+  const first = Math.atan2(b.y-a.y,b.x-a.x);
+  const second = Math.atan2(c.y-b.y,c.x-b.x);
+  return clamp(wrap(second-first+Math.PI,2*Math.PI)-Math.PI,-1,1);
 }
 
 function paintCourse(g, course, preview = false) {
@@ -153,6 +162,8 @@ function select(row, index) {
   if (row === 1) courseIndex = index;
   driverButtons.forEach((button,i) => button.setAttribute("aria-pressed",i === driverIndex));
   courseButtons.forEach((button,i) => button.setAttribute("aria-pressed",i === courseIndex));
+  const driver = drivers[driverIndex];
+  $("driver-stats").textContent = `${driver.name}　加速 ${Math.round(driver.acceleration/215*100)} / 最高速 ${Math.round(driver.speed/211*100)} / 旋回 ${Math.round(driver.grip/1.30*100)}`;
 }
 buildChoices(drivers,$("drivers"),driverButtons,index => select(0,index),false);
 buildChoices(courses,$("courses"),courseButtons,index => select(1,index),true);
@@ -349,33 +360,45 @@ function updateRace(dt,pad) {
   for (const action of pointers.values()) input[action] = true;
   controlButtons.forEach(button => button.classList.toggle("active",!!input[button.dataset.drive]));
   const driver = drivers[player.id];
+  const bend = bendAt(course.path,player.distance);
+  const cornerSpeed = driver.speed - Math.abs(bend)*80/driver.grip;
+  const skid = Math.max(0,player.speed-cornerSpeed);
   const turn = Number(Boolean(input.right)) - Number(Boolean(input.left));
   // Positive lane is to the right of the kart along the course.
   const half = course.width / 2;
-  player.lane = clamp(player.lane+turn*100*driver.grip*dt*Math.min(1,player.speed/50),-half-9,half+9);
+  const steering = turn*100*driver.grip*Math.min(1,player.speed/50);
+  const outward = bend*skid*1.9/driver.grip;
+  const edgeRecovery = turn ? 0 : Math.sign(player.lane)*Math.max(0,Math.abs(player.lane)-half+12)*1.15;
+  player.lane = clamp(player.lane+(steering-outward-edgeRecovery)*dt,-half-9,half+9);
   player.boost = Math.max(0,player.boost-dt);
   const offroad = Math.abs(player.lane) > half-6;
-  const targetSpeed = input.brake ? 28 : input.gas ? (offroad ? 78 : driver.speed+(player.boost ? 92 : 0)) : 0;
-  const acceleration = input.brake ? 415 : input.gas ? 165 : 105;
-  player.speed += clamp(targetSpeed-player.speed,-acceleration*dt,acceleration*dt);
+  const targetSpeed = input.brake ? 28 : input.gas ? (offroad ? 78 : driver.speed+(player.boost ? 68 : 0)) : 0;
+  const deceleration = input.brake ? 415 : offroad ? 245 : 105;
+  player.speed += clamp(targetSpeed-player.speed,-deceleration*dt,driver.acceleration*dt);
+  race.cornerLabel = offroad ? "コース外" : Math.abs(bend) > .42
+    ? (bend > 0 ? "右カーブ" : "左カーブ") : "";
   for (const other of racers.slice(1)) {
     if (other.distance >= length*LAPS) continue;
-    const pace = [164,146,177,155,169][other.id];
-    other.speed = Math.min(pace,other.speed+110*dt);
-    other.lane += (Math.sin(other.distance/123+other.id*2)*19-other.lane)*dt*2.4;
-    other.distance += other.speed*dt;
+    const rival = drivers[other.id];
+    const rivalBend = bendAt(course.path,other.distance);
+    const pace = rival.speed*.96 - Math.abs(rivalBend)*32/rival.grip;
+    other.speed += clamp(pace-other.speed,-230*dt,rival.acceleration*.88*dt);
+    const line = rivalBend*14 + Math.sin(other.distance/123+other.id*2)*8;
+    other.lane += (line-other.lane)*dt*3.6;
+    other.distance += other.speed*dt*(1+clamp(rivalBend*other.lane/65,-.26,.26));
     const gap = other.distance-player.distance;
     if (gap > 0 && gap < 17 && Math.abs(other.lane-player.lane) < 12 && player.speed > other.speed) {
       player.speed -= 80*dt;
     }
   }
   const previous = player.distance;
-  player.distance = Math.min(length*LAPS,player.distance+player.speed*dt);
+  const lineFactor = 1+clamp(bend*player.lane/65,-.26,.26);
+  player.distance = Math.min(length*LAPS,player.distance+player.speed*dt*lineFactor);
   for (const star of stars) {
     const distance = wrap(star.distance-previous,length);
     if (race.elapsed >= star.ready && distance <= player.distance-previous+7 &&
         Math.abs(star.lane-player.lane) < 13) {
-      player.boost = 1.35;
+      player.boost = .95;
       star.ready = race.elapsed+4;
       beep(870);
     }
@@ -572,6 +595,8 @@ function renderRace() {
   $("rank").textContent = `${raceRank()} / 5`;
   $("lap").textContent = `${clamp(1+Math.floor(player.distance/course.path.length),1,LAPS)} / ${LAPS}`;
   $("time").textContent = formatTime(elapsed);
+  const corner = race.cornerLabel || "";
+  if ($("corner").textContent !== corner) $("corner").textContent = corner;
   const label = count > 0 ? String(Math.ceil(count)) : elapsed < .65 ? "GO!" : "";
   if ($("count").textContent !== label) $("count").textContent = label;
 }
