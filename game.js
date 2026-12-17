@@ -2,12 +2,13 @@
 
 const $ = id => document.getElementById(id);
 const drivers = [
-  {name:"タートル坊や", paint:"#f04b37", face:"#ffdc45", speed:187, grip:1.05},
-  {name:"うさぎさん", paint:"#de64a1", face:"#fff4df", speed:192, grip:1.18},
-  {name:"くまさん", paint:"#da8e31", face:"#b97339", speed:196, grip:.87},
-  {name:"フクロウ", paint:"#399dc6", face:"#ca8c51", speed:189, grip:1.12},
-  {name:"カラス大王", paint:"#8155ae", face:"#4c4967", speed:199, grip:.94}
+  {name:"タートル坊や", paint:"#f04b37", speed:187, grip:1.05},
+  {name:"うさぎさん", paint:"#de64a1", speed:192, grip:1.18},
+  {name:"くまさん", paint:"#da8e31", speed:196, grip:.87},
+  {name:"フクロウ", paint:"#399dc6", speed:189, grip:1.12},
+  {name:"カラス大王", paint:"#8155ae", speed:199, grip:.94}
 ];
+const kartSprites = makeKartSprites(drivers);
 const courses = [
   {name:"こもれびの森", ground:"#559952", alternate:"#4e914d", road:"#d7b281", edge:"#275637", detail:"#245e3d", light:"#93c35d", width:68,
     points:[[321,345],[175,353],[89,295],[92,155],[161,92],[276,108],[390,90],[542,119],[557,245],[505,329]]},
@@ -22,9 +23,10 @@ const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const W = 640, H = 440, LAPS = 3;
 const track = $("track");
 const ctx = track.getContext("2d");
-const background = document.createElement("canvas");
-background.width = W;
-background.height = H;
+ctx.imageSmoothingEnabled = false;
+const map = document.createElement("canvas");
+map.width = W;
+map.height = H;
 
 function makePath(points) {
   const nodes = [];
@@ -61,43 +63,6 @@ function position(path, distance, lane = 0) {
   const angle = Math.atan2(b.y - a.y, b.x - a.x);
   return {x:a.x + (b.x-a.x)*t - Math.sin(angle)*lane,
     y:a.y + (b.y-a.y)*t + Math.cos(angle)*lane, angle};
-}
-
-function pixelKart(g, index) {
-  const driver = drivers[index];
-  const box = (x,y,w,h,color) => { g.fillStyle = color; g.fillRect(x,y,w,h); };
-  box(-13,3,26,11,"#192b25");
-  box(-10,0,20,13,driver.paint);
-  box(-7,10,14,4,"#252d29");
-  box(-8,7,16,2,"#fff0bf");
-  box(-11,5,4,3,"#fff6c7");
-  box(7,5,4,3,"#fff6c7");
-  if (index === 1) {
-    box(-8,-16,5,11,"#362d31"); box(3,-16,5,11,"#362d31");
-    box(-7,-15,3,9,"#ff8db9"); box(4,-15,3,9,"#ff8db9");
-  } else if (index === 2 || index === 3) {
-    box(-8,-11,5,6,"#442e26"); box(3,-11,5,6,"#442e26");
-    box(-7,-10,3,4,driver.face); box(4,-10,3,4,driver.face);
-  } else if (index === 4) {
-    box(-6,-13,12,5,"#eab63c"); box(-5,-15,2,3,"#ffda61");
-    box(3,-15,2,3,"#ffda61");
-  } else {
-    box(-10,-3,7,8,"#2f8650");
-    box(-9,-2,3,4,"#91bf58");
-  }
-  box(-8,-8,16,11,"#292720");
-  box(-6,-7,12,9,driver.face);
-  if (index === 0) {
-    box(-6,-10,11,4,"#fff9e1"); box(-1,-10,3,2,"#e74536");
-    box(-7,-7,15,2,"#ed3a2d");
-  }
-  if (index === 3 || index === 4) {
-    box(-5,-5,4,5,"#fff0d2"); box(1,-5,4,5,"#fff0d2");
-    box(-1,0,3,2,"#ffd24f");
-  } else {
-    box(-5,-1,2,1,"#f78e86"); box(3,-1,2,1,"#f78e86");
-  }
-  box(-4,-5,1,3,"#262522"); box(3,-5,1,3,"#262522");
 }
 
 function paintCourse(g, course, preview = false) {
@@ -167,15 +132,14 @@ function buildChoices(items, parent, buttons, choose, preview) {
     const button = document.createElement("button");
     button.className = "choice";
     const art = document.createElement("canvas");
-    art.width = preview ? 182 : 68;
-    art.height = preview ? 52 : 44;
+    art.width = preview ? 182 : 84;
+    art.height = preview ? 52 : 80;
     art.setAttribute("aria-hidden","true");
     const g = art.getContext("2d");
     if (preview) paintCourse(g,item,true);
     else {
-      g.translate(34,22);
-      g.scale(1.37,1.37);
-      pixelKart(g,index);
+      g.imageSmoothingEnabled = false;
+      g.drawImage(kartSprites[index].front,0,0,art.width,art.height);
     }
     button.append(art,item.name);
     button.addEventListener("click", () => choose(index));
@@ -253,7 +217,7 @@ function startRace() {
     distance:course.path.length*fraction, lane:[-15,15,0,-15,15][i], ready:0
   }));
   race = {course,racers,player:racers[0],stars,count:3,elapsed:0,signal:3};
-  paintCourse(background.getContext("2d"),course);
+  paintCourse(map.getContext("2d"),course);
   $("menu").hidden = true;
   $("race").hidden = false;
   $("overlay").hidden = true;
@@ -419,41 +383,176 @@ function raceRank() {
   return 1+race.racers.filter(racer => racer !== race.player &&
     (racer.distance > race.player.distance || racer.distance >= race.course.path.length*LAPS)).length;
 }
-function renderRace() {
-  const {course,racers,stars,player,elapsed,count} = race;
-  ctx.drawImage(background,0,0);
-  for (const star of stars) {
-    if (elapsed < star.ready) continue;
-    const p = position(course.path,star.distance,star.lane);
-    ctx.fillStyle = "#735324";
-    ctx.fillRect(p.x-7,p.y-4,14,8);
-    ctx.fillRect(p.x-4,p.y-7,8,14);
-    ctx.fillStyle = "#ffdf4b";
-    ctx.fillRect(p.x-6,p.y-2,12,4);
-    ctx.fillRect(p.x-2,p.y-6,4,12);
-    ctx.fillStyle = "#fff8c9";
-    ctx.fillRect(p.x-1,p.y-2,2,3);
+const HORIZON = 130;
+const FOCAL_LENGTH = 285;
+const CAMERA_HEIGHT = 34;
+const NEAR = 12;
+
+function drawLandscape(course, angle) {
+  ctx.fillStyle = ["#82cfe5","#9ed8db","#c5a5c9"][courseIndex];
+  ctx.fillRect(0,0,W,HORIZON);
+  // Repeat the skyline so its movement wraps as the camera turns.
+  const shift = wrap(angle * 82,160);
+  for (let x=-160-shift; x<W; x+=160) {
+    ctx.fillStyle = course.light;
+    ctx.fillRect(x,HORIZON-22,160,22);
+    ctx.fillRect(x+19,HORIZON-37,62,15);
+    ctx.fillRect(x+35,HORIZON-49,30,12);
+    ctx.fillStyle = course.detail;
+    ctx.fillRect(x+83,HORIZON-14,70,14);
+    ctx.fillRect(x+99,HORIZON-29,40,15);
   }
-  const sprites = racers.map(racer => ({racer,...position(course.path,racer.distance,racer.lane)}));
-  sprites.sort((a,b) => a.y-b.y);
-  for (const {racer,x,y,angle} of sprites) {
+  ctx.fillStyle = course.ground;
+  ctx.fillRect(0,HORIZON,W,H-HORIZON);
+  for (let distance=16; distance<280; distance+=18) {
+    const phase = wrap(race.player.distance,18);
+    const y1 = HORIZON + FOCAL_LENGTH * CAMERA_HEIGHT / (distance+phase);
+    const y2 = HORIZON + FOCAL_LENGTH * CAMERA_HEIGHT / (distance+phase+8);
+    ctx.fillStyle = course.alternate;
+    ctx.fillRect(0,y2,W,y1-y2);
+  }
+}
+
+function drawRearKart(index, boosting) {
+  ctx.drawImage(kartSprites[index].rear,-21,-37);
+  if (boosting) {
+    const flame = Math.floor(race.elapsed*42)%3;
+    ctx.fillStyle = "#f78233";
+    ctx.fillRect(-8,-2,4,4+flame);
+    ctx.fillRect(4,-2,4,6-flame);
+    ctx.fillStyle = "#fff080";
+    ctx.fillRect(-7,-2,2,3);
+    ctx.fillRect(5,-2,2,3);
+  }
+}
+
+function drawDrivingView() {
+  const {course,player,racers,stars,elapsed} = race;
+  const path = course.path;
+  const ahead = position(path,player.distance+13);
+  const behind = position(path,player.distance-13);
+  const angle = Math.atan2(ahead.y-behind.y,ahead.x-behind.x);
+  const forwardX = Math.cos(angle), forwardY = Math.sin(angle);
+  const kart = position(path,player.distance,player.lane);
+  const cameraX = kart.x - forwardX*44, cameraY = kart.y - forwardY*44;
+  const cameraPoint = ({x,y}) => {
+    const dx = x-cameraX, dy = y-cameraY;
+    return {side:dy*forwardX-dx*forwardY, depth:dx*forwardX+dy*forwardY};
+  };
+  const project = ({side,depth}) => {
+    const scale = FOCAL_LENGTH/depth;
+    return {x:W/2+side*scale,y:HORIZON+CAMERA_HEIGHT*scale,scale};
+  };
+  function polygon(points,color) {
+    const clipped = [];
+    points.forEach((point,i) => {
+      const previous = points[(i+points.length-1)%points.length];
+      if ((point.depth >= NEAR) !== (previous.depth >= NEAR)) {
+        const t = (NEAR-previous.depth)/(point.depth-previous.depth);
+        clipped.push({side:previous.side+(point.side-previous.side)*t,depth:NEAR});
+      }
+      if (point.depth >= NEAR) clipped.push(point);
+    });
+    if (clipped.length < 3) return;
+    ctx.beginPath();
+    clipped.map(project).forEach(({x,y},i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+  const half = course.width/2;
+  const first = Math.floor((player.distance-95)/8)*8;
+  const last = first+440;
+  function strip(start,end,left,right,color) {
+    polygon([[start,left],[end,left],[end,right],[start,right]].map(
+      ([distance,lane]) => cameraPoint(position(path,distance,lane))),color);
+  }
+  drawLandscape(course,angle);
+  const sections = [];
+  for (let start=first; start<last; start+=8) {
+    const depth = cameraPoint(position(path,start+4)).depth;
+    sections.push({start,depth});
+  }
+  sections.sort((a,b) => b.depth-a.depth);
+  for (const {start} of sections) {
+    const alternate = wrap(start,16) === 0;
+    // Slight overlap keeps subpixel seams from showing through the road.
+    const end = start+8.1;
+    strip(start,end,-half-4,half+4,alternate ? "#fbf0d5" : "#ad483d");
+    strip(start,end,-half,half,alternate ? course.road : "#ccb08d");
+    if (alternate) strip(start,start+4,-.8,.8,"#fff0bb");
+  }
+  // Draw the start line once per visible lap.
+  const line = Math.ceil(first/path.length)*path.length;
+  if (line < last) {
+    for (let row=-half; row<half-.1; row+=course.width/8) {
+      const odd = Math.round((row+half)/(course.width/8))%2;
+      strip(line-3,line,row,row+course.width/8,odd ? "#fff7de" : "#31382b");
+      strip(line,line+3,row,row+course.width/8,odd ? "#31382b" : "#fff7de");
+    }
+  }
+
+  const objects = [];
+  const add = (type,point,data) => {
+    const view = cameraPoint(point);
+    if (view.depth >= NEAR && view.depth < 330) objects.push({type,...view,data});
+  };
+  for (const racer of racers) {
+    if (racer === player || Math.abs(racer.distance-player.distance) < last-first ||
+        wrap(racer.distance-player.distance,path.length) < last-first) {
+      add("kart",position(path,racer.distance,racer.lane),racer);
+    }
+  }
+  for (const star of stars) {
+    if (elapsed >= star.ready && wrap(star.distance-player.distance+30,path.length)<last-first) {
+      add("star",position(path,star.distance,star.lane),star);
+    }
+  }
+  for (let distance=Math.ceil(first/23)*23; distance<last; distance+=23) {
+    const side = wrap(Math.round(distance/23),2) ? 1 : -1;
+    add("marker",position(path,distance,side*(half+9)),null);
+  }
+  objects.sort((a,b) => b.depth-a.depth);
+  for (const object of objects) {
+    const {x,y,scale} = project(object);
+    if (x < -100 || x > W+100 || y > H+80) continue;
     ctx.save();
     ctx.translate(Math.round(x),Math.round(y));
-    ctx.rotate(angle+Math.PI/2);
-    if (racer.boost > 0) {
-      ctx.fillStyle = "#ffe057";
-      ctx.fillRect(-7,10,4,8+Math.sin(elapsed*65)*4);
-      ctx.fillRect(3,10,4,8+Math.cos(elapsed*65)*4);
+    const spriteScale = Math.min(4,scale*.39);
+    ctx.scale(spriteScale,spriteScale);
+    if (object.type === "kart") {
+      drawRearKart(object.data.id,object.data.boost>0);
+    } else if (object.type === "star") {
+      ctx.fillStyle = "#715426";
+      ctx.fillRect(-7,-15,14,9);
+      ctx.fillRect(-4,-18,8,15);
+      ctx.fillStyle = "#ffdf4b";
+      ctx.fillRect(-6,-13,12,5);
+      ctx.fillRect(-2,-17,4,13);
+      ctx.fillStyle = "#fff8c9";
+      ctx.fillRect(-1,-14,2,3);
+    } else {
+      ctx.fillStyle = course.edge;
+      ctx.fillRect(-3,-16,6,16);
+      ctx.fillStyle = course.light;
+      ctx.fillRect(-2,-15,4,6);
     }
-    pixelKart(ctx,racer.id);
     ctx.restore();
-    if (racer === player) {
-      ctx.fillStyle = "#16362a";
-      ctx.fillRect(x-7,y-24,14,9);
-      ctx.fillStyle = "#fff0a4";
-      ctx.fillRect(x-5,y-22,10,3);
-      ctx.fillRect(x-2,y-19,4,3);
-    }
+  }
+}
+
+function renderRace() {
+  const {course,racers,player,elapsed,count} = race;
+  drawDrivingView();
+  const mapX = W-115, mapY = 62, mapWidth = 106, mapHeight = 73;
+  ctx.fillStyle = "#173d2b";
+  ctx.fillRect(mapX-2,mapY-2,mapWidth+4,mapHeight+4);
+  ctx.drawImage(map,mapX,mapY,mapWidth,mapHeight);
+  for (const racer of [...racers.slice(1),player]) {
+    const {x,y} = position(course.path,racer.distance,racer.lane);
+    const size = racer === player ? 4 : 3;
+    ctx.fillStyle = racer === player ? "#fff5b3" : "#302c31";
+    ctx.fillRect(mapX+x/W*mapWidth-size/2,mapY+y/H*mapHeight-size/2,size,size);
   }
   $("rank").textContent = `${raceRank()} / 5`;
   $("lap").textContent = `${clamp(1+Math.floor(player.distance/course.path.length),1,LAPS)} / ${LAPS}`;
