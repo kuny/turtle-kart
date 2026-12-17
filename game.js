@@ -188,12 +188,18 @@ const bindings = {ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right",
   ArrowUp:"gas",KeyW:"gas",ArrowDown:"brake",KeyS:"brake"};
 let state = "menu", race, lastFrame = performance.now();
 const controlButtons = [...document.querySelectorAll("[data-drive]")];
+document.addEventListener("gesturestart",event => {
+  if (state !== "menu") event.preventDefault();
+},{passive:false});
+
 function clearInputs() {
   keys.clear();
   pointers.clear();
   controlButtons.forEach(button => button.classList.remove("active"));
 }
 controlButtons.forEach(button => {
+  // Driving uses pointer events. Suppress Safari's follow-up tap gesture.
+  button.addEventListener("touchend",event => event.preventDefault(),{passive:false});
   button.addEventListener("pointerdown",event => {
     if (event.button !== 0 || state !== "race") return;
     event.preventDefault();
