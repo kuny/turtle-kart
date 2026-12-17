@@ -26,11 +26,12 @@ h1 span{color:var(--yellow)}
 .choices{display:grid;gap:9px}
 .drivers{grid-template-columns:repeat(5,minmax(0,1fr))}
 .driver-stats{margin:9px 0 0;font-size:clamp(.68rem,2.4vw,.83rem);font-weight:800}
-.courses{grid-template-columns:repeat(3,minmax(0,1fr))}
+.courses{grid-template-columns:repeat(4,minmax(0,1fr))}
+.course-difficulty{color:#9b3228;font-size:.85em}
 .choice{min-width:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;padding:7px 4px;background:var(--paper);border:2px solid #84946b;border-radius:7px;box-shadow:0 3px 0 #a0a580;font-size:clamp(.55rem,2.5vw,.9rem);line-height:1.35}
 .choice[aria-pressed=true]{background:#fff1bc;border-color:var(--green);box-shadow:0 3px 0 var(--ink),inset 0 0 0 2px #efbd48}
 .choice canvas{image-rendering:pixelated;max-width:100%;height:auto}
-.courses canvas{border-radius:3px;width:100%;max-width:180px;aspect-ratio:3.5}
+.courses canvas{border-radius:3px;width:100%;max-width:180px;aspect-ratio:182/70}
 .menu-bottom{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:23px}
 .primary{background:var(--yellow);border:2px solid var(--ink);border-radius:7px;padding:.65em 1.1em;box-shadow:0 4px 0 var(--ink)}
 .primary:active{transform:translateY(2px);box-shadow:0 2px 0 var(--ink)}
@@ -103,7 +104,7 @@ footer{border-top:1px solid #a4ab86;padding:12px 0 18px;color:#465c43}
 .pedals .button-a{background:radial-gradient(circle at 34% 28%,#e24d3c,#9c231d)}
 .pedals button.active,.pedals button:active{transform:translateY(3px);box-shadow:0 1px 0 #412730,inset 0 2px 4px #412730}
 .help{margin:12px 0 0;line-height:1.6}
-@media(max-width:540px){.hero{grid-template-columns:1fr}.hero img{aspect-ratio:2.5;object-position:center 42%}.hero-copy{padding:15px 17px}.hero p{margin-top:.3em}.choices{gap:5px}.pick{margin-top:17px}.menu-bottom p{text-align:right}}
+@media(max-width:540px){.hero{grid-template-columns:1fr}.hero img{aspect-ratio:2.5;object-position:center 42%}.hero-copy{padding:15px 17px}.hero p{margin-top:.3em}.choices{gap:5px}.courses{grid-template-columns:repeat(2,minmax(0,1fr))}.pick{margin-top:17px}.menu-bottom p{text-align:right}}
 @media(orientation:landscape) and (max-height:600px){
  body:has(#race:not([hidden])) .masthead,body:has(#race:not([hidden])) footer,.help{display:none}
  body:has(#race:not([hidden])) main{width:auto;margin:0;padding:max(3px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(3px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}

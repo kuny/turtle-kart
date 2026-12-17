@@ -10,12 +10,18 @@ const drivers = [
 ];
 const kartSprites = makeKartSprites(drivers);
 const courses = [
-  {name:"こもれびの森", ground:"#559952", alternate:"#4e914d", road:"#d7b281", edge:"#275637", detail:"#245e3d", light:"#93c35d", width:68,
+  {name:"こもれびの森", sky:"#82cfe5", ground:"#559952", alternate:"#4e914d", road:"#d7b281", edge:"#275637", detail:"#245e3d", light:"#93c35d", width:68,
     points:[[321,345],[175,353],[89,295],[92,155],[161,92],[276,108],[390,90],[542,119],[557,245],[505,329]]},
-  {name:"きのみ川のほとり", ground:"#4f9f9b", alternate:"#499692", road:"#e7c38d", edge:"#235c66", detail:"#307875", light:"#89cbc0", width:64,
+  {name:"きのみ川のほとり", sky:"#9ed8db", ground:"#4f9f9b", alternate:"#499692", road:"#e7c38d", edge:"#235c66", detail:"#307875", light:"#89cbc0", width:64,
     points:[[316,354],[173,350],[84,270],[105,123],[212,87],[273,167],[366,184],[434,92],[544,128],[555,264],[470,345]]},
-  {name:"カラス大王の山", ground:"#826786", alternate:"#785f7d", road:"#d1afaa", edge:"#46364f", detail:"#543c60", light:"#af91a4", width:60,
-    points:[[326,359],[186,354],[83,300],[91,181],[166,93],[289,91],[334,150],[280,219],[379,258],[484,231],[478,132],[551,91],[567,279],[489,346]]}
+  {name:"カラス大王の山", sky:"#c5a5c9", ground:"#826786", alternate:"#785f7d", road:"#d1afaa", edge:"#46364f", detail:"#543c60", light:"#af91a4", width:60,
+    points:[[326,359],[186,354],[83,300],[91,181],[166,93],[289,91],[334,150],[280,219],[379,258],[484,231],[478,132],[551,91],[567,279],[489,346]]},
+  {name:"Tフラッグ・サーキット", difficulty:"超難関", sky:"#8dbdeb", ground:"#477b50", alternate:"#3e7149",
+    road:"#62646f", roadShade:"#575963", edge:"#26394a", detail:"#254c41", light:"#a4c46d", width:46,
+    cornerPenalty:108, bridge:[19,22], underpass:[8,10],
+    points:[[168,350],[94,340],[58,281],[77,211],[122,174],[171,192],[206,163],[249,166],[266,211],
+      [316,221],[361,263],[430,332],[522,349],[575,299],[575,234],[522,211],[486,236],[451,206],
+      [496,110],[388,111],[316,184],[262,267],[227,327]]}
 ];
 
 const wrap = (n, total) => ((n % total) + total) % total;
@@ -47,7 +53,21 @@ function makePath(points) {
   });
   return {nodes, length};
 }
-courses.forEach(course => { course.path = makePath(course.points); });
+courses.forEach(course => {
+  course.path = makePath(course.points);
+  if (course.bridge) {
+    const atPoint = index => course.path.nodes[index*18];
+    course.path.bridge = course.bridge.map(atPoint);
+    course.path.underpass = course.underpass.map(atPoint);
+  }
+});
+
+function roadHeight(path, distance) {
+  if (!path.bridge) return 0;
+  const [start,end] = path.bridge;
+  const progress = (wrap(distance,path.length)-start.distance)/(end.distance-start.distance);
+  return 34*Math.sin(Math.PI*clamp(progress,0,1))**2;
+}
 
 function position(path, distance, lane = 0) {
   const {nodes, length} = path;
@@ -61,7 +81,7 @@ function position(path, distance, lane = 0) {
   const a = nodes[low], b = nodes[high];
   const t = (d - a.distance) / (b.distance - a.distance);
   const angle = Math.atan2(b.y - a.y, b.x - a.x);
-  return {x:a.x + (b.x-a.x)*t - Math.sin(angle)*lane,
+  return {height:roadHeight(path,d), x:a.x + (b.x-a.x)*t - Math.sin(angle)*lane,
     y:a.y + (b.y-a.y)*t + Math.cos(angle)*lane, angle};
 }
 
@@ -80,8 +100,8 @@ function paintCourse(g, course, preview = false) {
   if (preview) {
     g.fillStyle = course.ground;
     g.fillRect(0,0,canvas.width,canvas.height);
-    const scale = canvas.height / 360;
-    g.translate((canvas.width - W*scale)/2, -42*scale);
+    const scale = Math.min(canvas.width/W,canvas.height/H);
+    g.translate((canvas.width-W*scale)/2,(canvas.height-H*scale)/2);
     g.scale(scale,scale);
   }
   g.fillStyle = course.ground;
@@ -99,28 +119,35 @@ function paintCourse(g, course, preview = false) {
     g.fillRect(x-1,y-2,4,4);
   }
   const {nodes} = course.path;
-  g.beginPath();
-  nodes.forEach(({x,y}, i) => i ? g.lineTo(x,y) : g.moveTo(x,y));
-  g.closePath();
-  g.lineJoin = "round";
-  g.lineWidth = course.width + 13;
-  g.strokeStyle = course.edge;
-  g.stroke();
-  g.lineWidth = course.width + 7;
-  g.strokeStyle = "#fff0cb";
-  g.stroke();
-  g.setLineDash([12,12]);
-  g.strokeStyle = "#b34e43";
-  g.stroke();
-  g.setLineDash([]);
-  g.lineWidth = course.width;
-  g.strokeStyle = course.road;
-  g.stroke();
-  g.lineWidth = 2;
-  g.strokeStyle = "#fff0cb88";
-  g.setLineDash([5,16]);
-  g.stroke();
-  g.setLineDash([]);
+  function paintRoad(segment, closed) {
+    g.beginPath();
+    segment.forEach(({x,y}, i) => i ? g.lineTo(x,y) : g.moveTo(x,y));
+    if (closed) g.closePath();
+    g.lineJoin = "round";
+    g.lineWidth = course.width + 13;
+    g.strokeStyle = course.edge;
+    g.stroke();
+    g.lineWidth = course.width + 7;
+    g.strokeStyle = "#fff0cb";
+    g.stroke();
+    g.setLineDash([12,12]);
+    g.strokeStyle = "#b34e43";
+    g.stroke();
+    g.setLineDash([]);
+    g.lineWidth = course.width;
+    g.strokeStyle = course.road;
+    g.stroke();
+    g.lineWidth = 2;
+    g.strokeStyle = "#fff0cb88";
+    g.setLineDash([5,16]);
+    g.stroke();
+    g.setLineDash([]);
+  }
+  paintRoad(nodes,true);
+  if (course.path.bridge) {
+    const [start,end] = course.path.bridge;
+    paintRoad(nodes.filter(node => node.distance >= start.distance && node.distance <= end.distance),false);
+  }
   const start = position(course.path,0);
   g.translate(start.x,start.y);
   g.rotate(start.angle);
@@ -142,7 +169,7 @@ function buildChoices(items, parent, buttons, choose, preview) {
     button.className = "choice";
     const art = document.createElement("canvas");
     art.width = preview ? 182 : 84;
-    art.height = preview ? 52 : 80;
+    art.height = preview ? 70 : 80;
     art.setAttribute("aria-hidden","true");
     const g = art.getContext("2d");
     if (preview) paintCourse(g,item,true);
@@ -151,6 +178,12 @@ function buildChoices(items, parent, buttons, choose, preview) {
       g.drawImage(kartSprites[index].front,0,0,art.width,art.height);
     }
     button.append(art,item.name);
+    if (item.difficulty) {
+      const difficulty = document.createElement("span");
+      difficulty.className = "course-difficulty";
+      difficulty.textContent = item.difficulty;
+      button.append(difficulty);
+    }
     button.addEventListener("click", () => choose(index));
     parent.append(button);
     buttons.push(button);
@@ -240,7 +273,7 @@ function startRace() {
     id, distance:-24 - Math.floor(i/2)*26, lane:i%2 ? 14 : -14, speed:0, boost:0
   }));
   const stars = [0.13,0.32,0.52,0.72,0.9].map((fraction,i) => ({
-    distance:course.path.length*fraction, lane:[-15,15,0,-15,15][i], ready:0
+    distance:course.path.length*fraction, lane:[-1,1,0,-1,1][i]*Math.min(15,course.width/3), ready:0
   }));
   race = {course,racers,player:racers[0],stars,count:3,elapsed:0,signal:3};
   paintCourse(map.getContext("2d"),course);
@@ -361,7 +394,7 @@ function updateRace(dt,pad) {
   controlButtons.forEach(button => button.classList.toggle("active",!!input[button.dataset.drive]));
   const driver = drivers[player.id];
   const bend = bendAt(course.path,player.distance);
-  const cornerSpeed = driver.speed - Math.abs(bend)*80/driver.grip;
+  const cornerSpeed = driver.speed - Math.abs(bend)*(course.cornerPenalty ?? 80)/driver.grip;
   const skid = Math.max(0,player.speed-cornerSpeed);
   const turn = Number(Boolean(input.right)) - Number(Boolean(input.left));
   // Positive lane is to the right of the kart along the course.
@@ -427,7 +460,7 @@ const CAMERA_HEIGHT = 34;
 const NEAR = 12;
 
 function drawLandscape(course, angle) {
-  ctx.fillStyle = ["#82cfe5","#9ed8db","#c5a5c9"][courseIndex];
+  ctx.fillStyle = course.sky;
   ctx.fillRect(0,0,W,HORIZON);
   // Repeat the skyline so its movement wraps as the camera turns.
   const shift = wrap(angle * 82,160);
@@ -473,13 +506,13 @@ function drawDrivingView() {
   const forwardX = Math.cos(angle), forwardY = Math.sin(angle);
   const kart = position(path,player.distance,player.lane);
   const cameraX = kart.x - forwardX*44, cameraY = kart.y - forwardY*44;
-  const cameraPoint = ({x,y}) => {
+  const cameraPoint = ({x,y,height}) => {
     const dx = x-cameraX, dy = y-cameraY;
-    return {side:dy*forwardX-dx*forwardY, depth:dx*forwardX+dy*forwardY};
+    return {side:dy*forwardX-dx*forwardY, depth:dx*forwardX+dy*forwardY, height};
   };
-  const project = ({side,depth}) => {
+  const project = ({side,depth,height}) => {
     const scale = FOCAL_LENGTH/depth;
-    return {x:W/2+side*scale,y:HORIZON+CAMERA_HEIGHT*scale,scale};
+    return {x:W/2+side*scale,y:HORIZON+(CAMERA_HEIGHT+kart.height-height)*scale,scale};
   };
   function polygon(points,color) {
     const clipped = [];
@@ -487,7 +520,8 @@ function drawDrivingView() {
       const previous = points[(i+points.length-1)%points.length];
       if ((point.depth >= NEAR) !== (previous.depth >= NEAR)) {
         const t = (NEAR-previous.depth)/(point.depth-previous.depth);
-        clipped.push({side:previous.side+(point.side-previous.side)*t,depth:NEAR});
+        clipped.push({side:previous.side+(point.side-previous.side)*t,depth:NEAR,
+          height:previous.height+(point.height-previous.height)*t});
       }
       if (point.depth >= NEAR) clipped.push(point);
     });
@@ -507,9 +541,22 @@ function drawDrivingView() {
   }
   drawLandscape(course,angle);
   const sections = [];
-  for (let start=first; start<last; start+=8) {
+  function addSection(start) {
     const depth = cameraPoint(position(path,start+4)).depth;
     sections.push({start,depth});
+  }
+  for (let start=first; start<last; start+=8) addSection(start);
+  if (path.bridge) {
+    for (const [entry,exit] of [path.bridge,path.underpass]) {
+      const midpoint = position(path,(entry.distance+exit.distance)/2);
+      if (Math.hypot(midpoint.x-kart.x,midpoint.y-kart.y) > 170) continue;
+      const lap = Math.round((player.distance-(entry.distance+exit.distance)/2)/path.length);
+      const entryDistance = entry.distance+lap*path.length;
+      const exitDistance = exit.distance+lap*path.length;
+      for (let start=Math.floor(entryDistance/8)*8; start<exitDistance; start+=8) {
+        if (start < first || start >= last) addSection(start);
+      }
+    }
   }
   sections.sort((a,b) => b.depth-a.depth);
   for (const {start} of sections) {
@@ -517,8 +564,12 @@ function drawDrivingView() {
     // Slight overlap keeps subpixel seams from showing through the road.
     const end = start+8.1;
     strip(start,end,-half-4,half+4,alternate ? "#fbf0d5" : "#ad483d");
-    strip(start,end,-half,half,alternate ? course.road : "#ccb08d");
+    strip(start,end,-half,half,alternate ? course.road : (course.roadShade ?? "#ccb08d"));
     if (alternate) strip(start,start+4,-.8,.8,"#fff0bb");
+    if (roadHeight(path,start+4) > 12) {
+      strip(start,end,-half-4,-half-1,course.edge);
+      strip(start,end,half+1,half+4,course.edge);
+    }
   }
   // Draw the start line once per visible lap.
   const line = Math.ceil(first/path.length)*path.length;
