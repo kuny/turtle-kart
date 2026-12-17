@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#173d2b">
+  <title>タートル坊やのカートレース</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="game.js" defer></script>
+</head>
+<body>
+<header class="masthead"><div class="bar"><div class="wordmark"><span class="flag" aria-hidden="true">▦</span> タートル坊やのカートレース</div><button id="sound" class="small" type="button" aria-pressed="false">サウンド OFF</button></div></header>
+<main>
+  <div id="menu">
+    <section class="hero">
+      <div class="hero-copy"><span class="series">TURTLE BOY KART</span><h1>タートル坊やの<br>カートレース<span>！</span></h1><p>森の仲間と、ゴールまでかけぬけよう。</p></div>
+      <img src="turtle-boy/ending-8bit.png" alt="Tフラッグをかかげるタートル坊やと森の仲間たち">
+    </section>
+    <section class="pick" aria-labelledby="driver-title">
+      <div class="section-head"><h2 id="driver-title">レーサーをえらぶ</h2><span>RACERS</span></div>
+      <div id="drivers" class="choices drivers" role="group" aria-labelledby="driver-title"></div>
+    </section>
+    <section class="pick" aria-labelledby="course-title">
+      <div class="section-head"><h2 id="course-title">コースをえらぶ</h2><span>COURSES</span></div>
+      <div id="courses" class="choices courses" role="group" aria-labelledby="course-title"></div>
+    </section>
+    <div class="menu-bottom"><button id="start" class="primary">レーススタート <span aria-hidden="true">▶</span></button><p>タッチ・キーボード・ゲームパッド対応</p></div>
+  </div>
+  <section id="race" aria-label="レース画面" hidden>
+    <div class="race-head"><strong id="race-course"></strong><button id="pause" class="small">一時停止</button></div>
+    <div class="race-layout">
+      <div class="screen">
+        <canvas id="track" width="640" height="440" aria-label="コースとカート"></canvas>
+        <div class="hud"><div><small>順位</small><b id="rank">1 / 5</b></div><div><small>周回</small><b id="lap">1 / 3</b></div><div><small>タイム</small><b id="time">0:00.00</b></div></div>
+        <div id="count" class="count" aria-live="assertive"></div>
+        <div id="overlay" class="overlay" hidden><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><h2 id="dialog-title"></h2><p id="dialog-text"></p><button id="again" class="primary"></button><button id="back" class="small">選択画面へ</button></div></div>
+      </div>
+      <div class="controls" aria-label="タッチ操作">
+        <div class="control-group steering"><button data-drive="left" aria-label="左へ曲がる">◀</button><button data-drive="right" aria-label="右へ曲がる">▶</button></div>
+        <div class="control-group pedals"><button data-drive="brake">ブレーキ</button><button data-drive="gas">アクセル</button></div>
+      </div>
+    </div>
+    <p class="help">← → ハンドル / ↑ アクセル / ↓ ブレーキ<br>パッドは十字キー・左スティックでハンドル、A／RTでアクセル、B／LTでブレーキ。星を拾うとダッシュ！</p>
+  </section>
+</main>
+<footer>© atelier-kame　·　TURTLE BOY KART</footer>
+</body>
+</html>
