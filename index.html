@@ -36,12 +36,20 @@
         <div id="count" class="count" aria-live="assertive"></div>
         <div id="overlay" class="overlay" hidden><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><h2 id="dialog-title"></h2><p id="dialog-text"></p><button id="again" class="primary"></button><button id="back" class="small">選択画面へ</button></div></div>
       </div>
-      <div class="controls" aria-label="タッチ操作">
-        <div class="control-group steering"><button data-drive="left" aria-label="左へ曲がる">◀</button><button data-drive="right" aria-label="右へ曲がる">▶</button></div>
-        <div class="control-group pedals"><button data-drive="brake">ブレーキ</button><button data-drive="gas">アクセル</button></div>
+      <div class="controls" role="group" aria-label="タッチ操作">
+        <div class="dpad" role="group" aria-label="十字キー">
+          <button class="dpad-up" data-drive="gas" aria-label="上・アクセル">▲</button>
+          <button class="dpad-left" data-drive="left" aria-label="左へ曲がる">◀</button>
+          <button class="dpad-right" data-drive="right" aria-label="右へ曲がる">▶</button>
+          <button class="dpad-down" data-drive="brake" aria-label="下・ブレーキ">▼</button>
+        </div>
+        <div class="pedals">
+          <button class="button-b" data-drive="brake" aria-label="B・ブレーキ">B</button>
+          <button class="button-a" data-drive="gas" aria-label="A・アクセル">A</button>
+        </div>
       </div>
     </div>
-    <p class="help">← → ハンドル / ↑ アクセル / ↓ ブレーキ<br>パッドは十字キー・左スティックでハンドル、A／RTでアクセル、B／LTでブレーキ。星を拾うとダッシュ！</p>
+    <p class="help">画面は十字キーの左右でハンドル、Aでアクセル、Bでブレーキ。<br>キーボードは ← → でハンドル、↑ でアクセル、↓ でブレーキ。パッドは十字キー・左スティック、A／RT、B／LT。星を拾うとダッシュ！</p>
   </section>
 </main>
 <footer>© atelier-kame　·　TURTLE BOY KART</footer>

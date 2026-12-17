@@ -200,6 +200,15 @@ controlButtons.forEach(button => {
     button.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId,button.dataset.drive);
   });
+  const dpad = button.closest(".dpad");
+  if (dpad) {
+    button.addEventListener("pointermove",event => {
+      if (state !== "race" || !button.hasPointerCapture(event.pointerId)) return;
+      const direction = document.elementFromPoint(event.clientX,event.clientY)?.closest("[data-drive]");
+      if (direction && dpad.contains(direction)) pointers.set(event.pointerId,direction.dataset.drive);
+      else pointers.delete(event.pointerId);
+    });
+  }
   ["pointerup","pointercancel","lostpointercapture"].forEach(type => {
     button.addEventListener(type,event => pointers.delete(event.pointerId));
   });
