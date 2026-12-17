@@ -203,17 +203,58 @@ buildChoices(courses,$("courses"),courseButtons,index => select(1,index),true);
 select(0,0);
 
 let sound = false, audio;
-function beep(frequency, duration = .13) {
-  if (!sound || !audio || audio.state !== "running") return;
+const melody = [
+  72,76,79,76,74,77,81,77, 76,79,84,79,81,79,77,null,
+  69,72,76,72,71,74,77,74, 72,76,79,81,79,76,74,null,
+  77,81,84,81,79,84,88,84, 81,84,89,88,86,84,81,null,
+  76,79,84,79,77,81,86,81, 79,77,74,71,72,76,72,null
+];
+const bassRoots = [48,53,48,55,45,55,48,55,53,48,53,55,48,53,55,48];
+const beatStep = 60/150/2;
+let musicGain, nextMusicStep;
+
+function playTone(frequency, duration, type, volume, when, output) {
   const oscillator = audio.createOscillator();
   const gain = audio.createGain();
-  oscillator.type = "square";
+  oscillator.type = type;
   oscillator.frequency.value = frequency;
-  gain.gain.setValueAtTime(.04,audio.currentTime);
-  gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration);
-  oscillator.connect(gain).connect(audio.destination);
-  oscillator.start();
-  oscillator.stop(audio.currentTime+duration);
+  gain.gain.setValueAtTime(.001,when);
+  gain.gain.linearRampToValueAtTime(volume,when+.006);
+  gain.gain.exponentialRampToValueAtTime(.001,when+duration);
+  oscillator.connect(gain).connect(output);
+  oscillator.start(when);
+  oscillator.stop(when+duration);
+}
+function beep(frequency, duration = .13) {
+  if (!sound || !audio || audio.state !== "running") return;
+  playTone(frequency,duration,"square",.04,audio.currentTime,audio.destination);
+}
+function updateMusic() {
+  if (!sound || audio?.state !== "running" || state !== "race" || race.count > 0 || document.hidden) {
+    if (musicGain) {
+      musicGain.disconnect();
+      musicGain = undefined;
+    }
+    return;
+  }
+  if (!musicGain) {
+    musicGain = audio.createGain();
+    musicGain.connect(audio.destination);
+    nextMusicStep = Math.ceil(race.elapsed/beatStep);
+  }
+  // Skip missed notes if the browser stalls. Schedule slightly ahead for steady timing.
+  nextMusicStep = Math.max(nextMusicStep,Math.ceil((race.elapsed-.035)/beatStep));
+  const offset = nextMusicStep*beatStep-race.elapsed;
+  if (offset > .09) return;
+  const step = nextMusicStep++ % melody.length;
+  const when = audio.currentTime+Math.max(0,offset);
+  const note = melody[step];
+  const frequency = midi => 440*2**((midi-69)/12);
+  if (note !== null) playTone(frequency(note),.15,"square",.016,when,musicGain);
+  if (step%2 === 0) {
+    const bass = bassRoots[Math.floor(step/4)] + (step%4 === 2 ? 7 : 0);
+    playTone(frequency(bass),.18,"triangle",.045,when,musicGain);
+  }
 }
 $("sound").addEventListener("click", () => {
   const Audio = window.AudioContext || window.webkitAudioContext;
@@ -225,6 +266,7 @@ $("sound").addEventListener("click", () => {
     audio ||= new Audio();
     audio.resume().then(() => beep(560)).catch(() => {});
   }
+  updateMusic();
 });
 
 const keys = new Set(), pointers = new Map();
@@ -659,6 +701,8 @@ function frame(now) {
     updateRace(dt,pad);
     renderRace();
   }
+  updateMusic();
   requestAnimationFrame(frame);
 }
+document.addEventListener("visibilitychange",updateMusic);
 requestAnimationFrame(frame);
